@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notification</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6; /* Un fond simple et clair */
+            display: flex;
+            justify-content: center;
+            align-items: flex-start; /* Aligner la notification en haut */
+            min-height: 100vh;
+            padding-top: 2rem;
+            -webkit-user-select: none; /* Empêche la sélection de texte */
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+
+        /* Animation d'entrée avec un effet d'amorti doux */
+        @keyframes slideInFromTop {
+            from {
+                transform: translateY(-100%) scale(0.9);
+                opacity: 0;
+            }
+            to {
+                transform: translateY(0) scale(1);
+                opacity: 1;
+            }
+        }
+
+        /* Animation de sortie vers le haut */
+        @keyframes slideUpAndOut {
+            to {
+                transform: translateY(-100%) scale(0.9);
+                opacity: 0;
+            }
+        }
+
+        /* Animation de sortie vers la droite */
+        @keyframes slideRightAndOut {
+            to {
+                transform: translateX(100%) scale(0.9);
+                opacity: 0;
+            }
+        }
+
+        /* Classe pour l'animation d'entrée */
+        .notification-show {
+            animation: slideInFromTop 0.6s cubic-bezier(0.25, 0.46, 0.45, 0.94) forwards;
+        }
+
+        /* Classes pour les animations de sortie */
+        .notification-hide-up {
+            animation: slideUpAndOut 0.4s ease-in forwards;
+        }
+        .notification-hide-right {
+            animation: slideRightAndOut 0.4s ease-in forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Conteneur de la notification (initialement caché) -->
+    <div id="notification-container" class="fixed top-4 w-11/12 max-w-sm md:max-w-md lg:max-w-lg mx-auto z-50">
+        <div id="notification-card" class="flex items-center p-4 bg-white/50 backdrop-blur-xl rounded-2xl shadow-xl border border-white/50 space-x-3 cursor-pointer transition-transform duration-100 ease-linear hover:scale-[1.01] active:scale-95">
+            <!-- Logo -->
+            <img id="notification-logo" src="https://www.google.com/favicon.ico" alt="Logo de l'application" class="w-10 h-10 rounded-lg shrink-0" onerror="this.src='https://placehold.co/40x40/000000/FFFFFF?text=L'">
+            
+            <div class="flex-1 min-w-0">
+                <!-- Titre -->
+                <h3 id="notification-title" class="text-sm font-semibold text-gray-900 truncate">Nouvelle notification</h3>
+                <!-- Message -->
+                <p id="notification-message" class="text-sm text-gray-700 mt-1 line-clamp-2">Un message personnalisé de démonstration !</p>
+            </div>
+            <!-- Heure -->
+            <span id="notification-time" class="text-xs text-gray-500 font-medium whitespace-nowrap self-start mt-1">Maintenant</span>
+        </div>
+    </div>
+    
+    <script>
+        // Obtenir les éléments du DOM
+        const notificationContainer = document.getElementById('notification-container');
+        const notificationCard = document.getElementById('notification-card');
+        const notificationTime = document.getElementById('notification-time');
+        
+        // Variables pour le glisser/déposer et la gestion du temps
+        let isDragging = false;
+        let startY = 0;
+        let startX = 0;
+        let timeoutId = null;
+        let timerIntervalId = null;
+        let startTime = null;
+
+        /**
+         * Cache la notification avec une animation de glissement fluide.
+         * @param {string} direction - La direction pour le glissement ('up' ou 'right').
+         */
+        function dismissNotification(direction) {
+            clearTimeout(timeoutId);
+            clearInterval(timerIntervalId);
+            notificationContainer.classList.remove('notification-show');
+            if (direction === 'up') {
+                notificationContainer.classList.add('notification-hide-up');
+            } else if (direction === 'right') {
+                notificationContainer.classList.add('notification-hide-right');
+            }
+        }
+
+        /**
+         * Met à jour le temps écoulé depuis l'affichage de la notification.
+         */
+        function updateTime() {
+            const now = new Date();
+            const elapsed = Math.round((now - startTime) / 60000); // Minutes
+            
+            if (elapsed === 0) {
+                notificationTime.textContent = 'Maintenant';
+            } else if (elapsed === 1) {
+                notificationTime.textContent = 'Il y a 1 minute';
+            } else {
+                notificationTime.textContent = `Il y a ${elapsed} minutes`;
+            }
+        }
+
+        /**
+         * Affiche la notification avec une animation d'entrée et définit un délai pour le masquage automatique.
+         */
+        function showNotification() {
+            // Réinitialiser les états d'animation
+            notificationContainer.classList.remove('notification-hide-up', 'notification-hide-right');
+            notificationContainer.style.opacity = '1';
+            notificationCard.style.transform = '';
+            notificationCard.style.transition = '';
+
+            notificationContainer.classList.add('notification-show');
+
+            // Démarrer le suivi du temps et le masquage automatique
+            startTime = new Date();
+            updateTime();
+            clearInterval(timerIntervalId);
+            timerIntervalId = setInterval(updateTime, 60000); // Mettre à jour toutes les minutes
+            clearTimeout(timeoutId);
+            timeoutId = setTimeout(() => {
+                dismissNotification('up');
+            }, 8000); // Cacher après 8 secondes
+        }
+
+        // Logique de glisser/déposer et de clic pour la carte de notification
+        function handleStart(event) {
+            isDragging = true;
+            startY = event.clientY || event.touches[0].clientY;
+            startX = event.clientX || event.touches[0].clientX;
+            
+            notificationContainer.classList.remove('notification-show');
+            notificationCard.style.transition = 'none';
+            clearTimeout(timeoutId);
+            clearInterval(timerIntervalId);
+        }
+
+        function handleMove(event) {
+            if (!isDragging) return;
+            const currentY = event.clientY || event.touches[0].clientY;
+            const currentX = event.clientX || event.touches[0].clientX;
+            const diffY = currentY - startY;
+            const diffX = currentX - startX;
+
+            // Déplacer l'élément en fonction du mouvement le plus grand
+            if (Math.abs(diffX) > Math.abs(diffY)) {
+                notificationCard.style.transform = 'translateX(' + diffX + 'px)';
+            } else {
+                notificationCard.style.transform = 'translateY(' + diffY + 'px)';
+            }
+        }
+
+        function handleEnd(event) {
+            if (!isDragging) return;
+            isDragging = false;
+            const SWIPE_THRESHOLD = 50;
+            const finalY = event.clientY || event.changedTouches[0].clientY;
+            const finalX = event.clientX || event.changedTouches[0].clientX;
+            const totalDiffY = finalY - startY;
+            const totalDiffX = finalX - startX;
+            
+            // Masquer si le glissement est suffisant
+            if (Math.abs(totalDiffY) > SWIPE_THRESHOLD && totalDiffY < 0) {
+                 dismissNotification('up');
+            } else if (Math.abs(totalDiffX) > SWIPE_THRESHOLD) {
+                dismissNotification('right');
+            } else {
+                // Revenir à la position initiale si le glissement est insuffisant
+                notificationCard.style.transition = 'transform 0.2s ease-out';
+                notificationCard.style.transform = '';
+            }
+        }
+        
+        // Gérer le clic ou le toucher unique pour faire disparaître la notification
+        function handleSingleClick() {
+            clearTimeout(timeoutId);
+            clearInterval(timerIntervalId);
+            dismissNotification('up');
+        }
+
+        notificationCard.addEventListener('mousedown', handleStart);
+        notificationCard.addEventListener('touchstart', handleStart);
+        window.addEventListener('mousemove', handleMove);
+        window.addEventListener('touchmove', handleMove);
+        window.addEventListener('mouseup', handleEnd);
+        window.addEventListener('touchend', handleEnd);
+        notificationCard.addEventListener('click', handleSingleClick);
+
+        // Appeler la fonction d'affichage de la notification au chargement de la page
+        document.addEventListener('DOMContentLoaded', () => {
+            showNotification();
+        });
+    </script>
+</body>
+</html>
